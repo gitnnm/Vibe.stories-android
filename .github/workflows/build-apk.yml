@@ -58,14 +58,14 @@ jobs:
             chmod +x "$PROJECT/gradlew"
           fi
           # Force CI memory settings even if zip is old
-          cat > "$PROJECT/gradle.properties" << 'PROPS'
-org.gradle.jvmargs=-Xmx4g -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8
-android.useAndroidX=true
-kotlin.code.style=official
-android.nonTransitiveRClass=true
-org.gradle.parallel=true
-org.gradle.caching=true
-PROPS
+          printf '%s\n' \
+            'org.gradle.jvmargs=-Xmx4g -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8' \
+            'android.useAndroidX=true' \
+            'kotlin.code.style=official' \
+            'android.nonTransitiveRClass=true' \
+            'org.gradle.parallel=true' \
+            'org.gradle.caching=true' \
+            > "$PROJECT/gradle.properties"
           ls -la "$PROJECT"
           cat "$PROJECT/gradle.properties"
 
@@ -98,7 +98,6 @@ PROPS
         env:
           ANDROID_HOME: ${{ env.ANDROID_HOME }}
           ANDROID_SDK_ROOT: ${{ env.ANDROID_HOME }}
-          GRADLE_OPTS: '-Dorg.gradle.jvmargs=-Xmx4g -XX:MaxMetaspaceSize=1g'
         run: |
           set -euo pipefail
           echo "JAVA_HOME=${JAVA_HOME:-}"
@@ -108,7 +107,6 @@ PROPS
           ./gradlew assembleRelease --no-daemon --stacktrace
 
       - name: Collect APK
-        id: apk
         run: |
           set -euo pipefail
           PROJECT="${{ steps.unzip.outputs.project }}"
