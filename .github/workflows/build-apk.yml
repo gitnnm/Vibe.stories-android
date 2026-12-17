@@ -35,7 +35,6 @@ jobs:
             fi
           done
           if [ -z "$ZIP" ]; then
-            # fallback: first zip in root that looks like the android source
             ZIP=$(find . -maxdepth 1 -type f -iname '*android*.zip' | head -n1 || true)
           fi
           if [ -z "$ZIP" ] || [ ! -f "$ZIP" ]; then
@@ -47,7 +46,6 @@ jobs:
           echo "Using ZIP: $ZIP"
           mkdir -p work
           unzip -q "$ZIP" -d work
-          # Find the project root (directory that contains settings.gradle.kts or settings.gradle)
           PROJECT=$(find work -type f \( -name 'settings.gradle.kts' -o -name 'settings.gradle' \) | head -n1 | xargs dirname)
           if [ -z "$PROJECT" ] || [ ! -d "$PROJECT" ]; then
             echo "::error::Could not find Gradle project (settings.gradle.kts) inside the ZIP."
@@ -56,7 +54,6 @@ jobs:
           fi
           echo "Project root: $PROJECT"
           echo "project=$PROJECT" >> "$GITHUB_OUTPUT"
-          # Ensure gradlew is executable
           if [ -f "$PROJECT/gradlew" ]; then
             chmod +x "$PROJECT/gradlew"
           fi
@@ -70,16 +67,13 @@ jobs:
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
         with:
-          packages: 'tools platform-tools platforms;android-34 build-tools;34.0.0'
+          packages: 'platform-tools platforms;android-34 build-tools;34.0.0'
 
       - name: Build release APK
         working-directory: ${{ steps.unzip.outputs.project }}
-        env:
-          ANDROID_HOME: ${{ env.ANDROID_HOME }}
         run: |
           set -euo pipefail
-          echo "ANDROID_HOME=$ANDROID_HOME"
-          # Prefer wrapper; fall back to system gradle if wrapper is broken
+          echo "ANDROID_HOME=${ANDROID_HOME:-}"
           if [ -x ./gradlew ]; then
             ./gradlew assembleRelease --no-daemon --stacktrace
           else
@@ -92,7 +86,6 @@ jobs:
           set -euo pipefail
           PROJECT="${{ steps.unzip.outputs.project }}"
           mkdir -p dist
-          # Standard AGP output path
           FOUND=$(find "$PROJECT/app/build/outputs/apk/release" -type f -name '*.apk' 2>/dev/null | head -n1 || true)
           if [ -z "$FOUND" ]; then
             FOUND=$(find "$PROJECT" -type f -path '*/outputs/apk/release/*.apk' 2>/dev/null | head -n1 || true)
@@ -105,10 +98,7 @@ jobs:
           cp "$FOUND" dist/Vibe-Stories-release.apk
           echo "apk=dist/Vibe-Stories-release.apk" >> "$GITHUB_OUTPUT"
           ls -lh dist/Vibe-Stories-release.apk
-          # Optional: print package info
-          if command -v aapt >/dev/null 2>&1; then
-            aapt dump badging dist/Vibe-Stories-release.apk 2>/dev/null | head -5 || true
-          elif [ -n "${ANDROID_HOME:-}" ]; then
+          if [ -n "${ANDROID_HOME:-}" ]; then
             AAPT=$(find "$ANDROID_HOME/build-tools" -name aapt 2>/dev/null | sort -V | tail -n1 || true)
             if [ -n "$AAPT" ]; then
               "$AAPT" dump badging dist/Vibe-Stories-release.apk 2>/dev/null | head -5 || true
